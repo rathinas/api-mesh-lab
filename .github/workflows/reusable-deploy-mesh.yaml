@@ -1,0 +1,268 @@
+name: Deploy Mesh (reusable)
+
+# Called by deployMesh.yaml (development, stage) and promoteMesh.yaml (production).
+# Credentials come only from the GitHub Environment named in inputs.environment.
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: GitHub Environment to deploy to (development, stage or production)
+        required: true
+        type: string
+      ref:
+        description: Reviewed commit SHA to deploy
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy mesh to ${{ inputs.environment }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ steps.endpoint.outputs.url }}
+    # One deployment at a time per workspace; each environment maps to one workspace.
+    concurrency:
+      group: api-mesh-deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    env:
+      AIO_CLI_VERSION: 12.0.0
+      API_MESH_PLUGIN_VERSION: 5.9.0
+      # Update this list when mesh.json starts using another context.secrets.* value.
+      MESH_SECRET_NAMES_PROVIDED: PARTNER_API_TOKEN
+    steps:
+      - name: Check out the reviewed commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Use Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Check environment configuration
+        env:
+          ENV_NAME: ${{ inputs.environment }}
+          ORGID: ${{ vars.ORGID }}
+          PROJECTID: ${{ vars.PROJECTID }}
+          WORKSPACEID: ${{ vars.WORKSPACEID }}
+          COMMERCE_ENDPOINT: ${{ vars.COMMERCE_ENDPOINT }}
+          HAS_CLIENTID: ${{ secrets.CLIENTID != '' }}
+          HAS_CLIENTSECRET: ${{ secrets.CLIENTSECRET != '' }}
+          HAS_TECHNICALACCID: ${{ secrets.TECHNICALACCID != '' }}
+          HAS_TECHNICALACCEMAIL: ${{ secrets.TECHNICALACCEMAIL != '' }}
+          HAS_IMSORGID: ${{ secrets.IMSORGID != '' }}
+          HAS_PARTNER_API_TOKEN: ${{ secrets.PARTNER_API_TOKEN != '' }}
+          HAS_MESH_SMOKE_AUTHORIZATION: ${{ secrets.MESH_SMOKE_AUTHORIZATION != '' }}
+        run: |
+          missing=0
+          need_var() { if [ -z "$2" ]; then echo "::error::Variable $1 is not set in environment $ENV_NAME"; missing=1; fi; }
+          need_secret() { if [ "$2" != "true" ]; then echo "::error::Secret $1 is not set in environment $ENV_NAME"; missing=1; fi; }
+          need_var ORGID "$ORGID"
+          need_var PROJECTID "$PROJECTID"
+          need_var WORKSPACEID "$WORKSPACEID"
+          need_var COMMERCE_ENDPOINT "$COMMERCE_ENDPOINT"
+          need_secret CLIENTID "$HAS_CLIENTID"
+          need_secret CLIENTSECRET "$HAS_CLIENTSECRET"
+          need_secret TECHNICALACCID "$HAS_TECHNICALACCID"
+          need_secret TECHNICALACCEMAIL "$HAS_TECHNICALACCEMAIL"
+          need_secret IMSORGID "$HAS_IMSORGID"
+          need_secret MESH_SMOKE_AUTHORIZATION "$HAS_MESH_SMOKE_AUTHORIZATION"
+          for name in $(node scripts/validate-mesh.mjs --secret-names); do
+            case " $MESH_SECRET_NAMES_PROVIDED " in
+              *" $name "*) ;;
+              *) echo "::error::mesh.json uses context.secrets.$name but the workflow does not provide it"; missing=1 ;;
+            esac
+            if [ "$name" = "PARTNER_API_TOKEN" ]; then need_secret PARTNER_API_TOKEN "$HAS_PARTNER_API_TOKEN"; fi
+          done
+          exit "$missing"
+
+      - name: Set up the Adobe I/O CLI
+        uses: adobe/aio-cli-setup-action@5a7a7313f7024283e7eb384dc79b69b02effb307 # 1.3.0
+        with:
+          os: ubuntu-latest
+          version: ${{ env.AIO_CLI_VERSION }}
+
+      - name: Install the API Mesh plugin
+        run: |
+          aio plugins:install "@adobe/aio-cli-plugin-api-mesh@${API_MESH_PLUGIN_VERSION}"
+          aio --version
+          aio plugins
+
+      - name: Authenticate with OAuth server-to-server
+        uses: adobe/aio-apps-action@0a7e7eb813fbdf73faea7ee7d03fd20e6dd7badb # 4.0.0
+        with:
+          os: ubuntu-latest
+          command: oauth_sts
+          CLIENTID: ${{ secrets.CLIENTID }}
+          CLIENTSECRET: ${{ secrets.CLIENTSECRET }}
+          TECHNICALACCOUNTID: ${{ secrets.TECHNICALACCID }}
+          TECHNICALACCOUNTEMAIL: ${{ secrets.TECHNICALACCEMAIL }}
+          IMSORGID: ${{ secrets.IMSORGID }}
+          SCOPES: AdobeID, openid, read_organizations, additional_info.projectedProductContext, additional_info.roles, adobeio_api, read_client_secret, manage_client_secrets
+
+      # aio-apps-action 4.0.0 calls setSecret on the variable name, not the token value.
+      - name: Mask the access token
+        run: echo "::add-mask::${AIO_IMS_CONTEXTS_CLI_ACCESS__TOKEN_TOKEN}"
+
+      - name: Select org, project and workspace
+        env:
+          ORGID: ${{ vars.ORGID }}
+          PROJECTID: ${{ vars.PROJECTID }}
+          WORKSPACEID: ${{ vars.WORKSPACEID }}
+        run: |
+          aio config set cli.env prod
+          aio console:org:select "$ORGID"
+          aio console:project:select "$PROJECTID"
+          aio console:workspace:select "$WORKSPACEID"
+          aio where
+
+      - name: Write temporary env and secrets files
+        id: files
+        env:
+          COMMERCE_ENDPOINT: ${{ vars.COMMERCE_ENDPOINT }}
+        run: |
+          umask 077
+          printf 'COMMERCE_ENDPOINT=%s\n' "$COMMERCE_ENDPOINT" > "$RUNNER_TEMP/mesh.env"
+          names=$(node scripts/validate-mesh.mjs --secret-names)
+          if [ -n "$names" ]; then
+            # Placeholders only: the CLI expands ${NAME} from the update step's environment.
+            : > "$RUNNER_TEMP/secrets.yaml"
+            for name in $names; do
+              # shellcheck disable=SC2016
+              printf '%s: |-\n  ${%s}\n' "$name" "$name" >> "$RUNNER_TEMP/secrets.yaml"
+            done
+            echo "uses_secrets=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "uses_secrets=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Update the mesh
+        env:
+          USES_SECRETS: ${{ steps.files.outputs.uses_secrets }}
+          PARTNER_API_TOKEN: ${{ secrets.PARTNER_API_TOKEN }}
+        run: |
+          if [ "$USES_SECRETS" = "true" ]; then
+            aio api-mesh:update mesh.json -c --env "$RUNNER_TEMP/mesh.env" --secrets "$RUNNER_TEMP/secrets.yaml"
+          else
+            aio api-mesh:update mesh.json -c --env "$RUNNER_TEMP/mesh.env"
+          fi
+
+      - name: Remove temporary files
+        if: always()
+        run: rm -f "$RUNNER_TEMP/mesh.env" "$RUNNER_TEMP/secrets.yaml"
+
+      - name: Wait for the mesh to provision
+        id: status
+        run: |
+          sleep 15
+          for attempt in $(seq 1 40); do
+            out=$(aio api-mesh:status 2>&1) || true
+            printf '%s\n' "$out"
+            case "$out" in
+              *"Mesh provisioned successfully."*)
+                echo "result=success" >> "$GITHUB_OUTPUT"; exit 0 ;;
+              *"Mesh build has errors."*|*"Mesh encountered errors during provisioning."*)
+                echo "result=error" >> "$GITHUB_OUTPUT"; exit 1 ;;
+            esac
+            echo "Attempt $attempt: not ready yet"
+            sleep 15
+          done
+          echo "result=timeout" >> "$GITHUB_OUTPUT"
+          echo "::error::Mesh did not report success within 10 minutes"
+          exit 1
+
+      - name: Get the mesh endpoint
+        id: endpoint
+        run: |
+          out=$(aio api-mesh:describe)
+          url=$(printf '%s\n' "$out" | sed -n 's/^Mesh Endpoint: //p' | tail -n 1)
+          mesh_id=$(printf '%s\n' "$out" | sed -n 's/^Mesh ID: //p' | tail -n 1)
+          if [ -z "$url" ]; then echo "::error::Could not read the mesh endpoint"; exit 1; fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "mesh_id=$mesh_id" >> "$GITHUB_OUTPUT"
+
+      - name: Run a smoke query
+        id: smoke
+        env:
+          MESH_URL: ${{ steps.endpoint.outputs.url }}
+          SMOKE_AUTHORIZATION: ${{ secrets.MESH_SMOKE_AUTHORIZATION }}
+        run: |
+          body="$RUNNER_TEMP/smoke-response.json"
+          for attempt in 1 2 3 4 5; do
+            code=$(curl -sS -o "$body" -w '%{http_code}' --max-time 30 -X POST "$MESH_URL" \
+              -H 'content-type: application/json' \
+              -H "authorization: ${SMOKE_AUTHORIZATION}" \
+              --data '{"query":"query MeshSmoke { __typename }"}') || code=000
+            if [ "$code" = "200" ] && node -e '
+                const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+                process.exit(r?.data?.__typename === "Query" && !r.errors ? 0 : 1);
+              ' "$body"; then
+              echo "result=pass" >> "$GITHUB_OUTPUT"
+              echo "http_code=$code" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Attempt $attempt: HTTP $code, waiting for the edge to update"
+            sleep 20
+          done
+          echo "result=fail" >> "$GITHUB_OUTPUT"
+          echo "http_code=$code" >> "$GITHUB_OUTPUT"
+          exit 1
+
+      - name: Record release evidence
+        if: always()
+        env:
+          ENV_NAME: ${{ inputs.environment }}
+          COMMIT_SHA: ${{ inputs.ref }}
+          WORKSPACEID: ${{ vars.WORKSPACEID }}
+          MESH_ID: ${{ steps.endpoint.outputs.mesh_id }}
+          MESH_URL: ${{ steps.endpoint.outputs.url }}
+          STATUS_RESULT: ${{ steps.status.outputs.result || 'not-run' }}
+          SMOKE_RESULT: ${{ steps.smoke.outputs.result || 'not-run' }}
+          SMOKE_HTTP: ${{ steps.smoke.outputs.http_code }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          EVENT: ${{ github.event_name }}
+          ACTOR: ${{ github.actor }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/evidence"
+          node -e '
+            const e = process.env;
+            const evidence = {
+              environment: e.ENV_NAME, commit_sha: e.COMMIT_SHA, workspace_id: e.WORKSPACEID,
+              mesh_id: e.MESH_ID || null, mesh_endpoint: e.MESH_URL || null,
+              mesh_status: e.STATUS_RESULT, smoke_result: e.SMOKE_RESULT, smoke_http_code: e.SMOKE_HTTP || null,
+              job_status: e.JOB_STATUS, workflow_run_id: e.RUN_ID, workflow_run_attempt: e.RUN_ATTEMPT,
+              workflow_run_url: e.RUN_URL, event: e.EVENT, actor: e.ACTOR,
+              aio_cli: e.AIO_CLI_VERSION, api_mesh_plugin: e.API_MESH_PLUGIN_VERSION,
+              recorded_at: new Date().toISOString()
+            };
+            require("fs").writeFileSync(process.argv[1], JSON.stringify(evidence, null, 2) + "\n");
+          ' "$RUNNER_TEMP/evidence/release-evidence.json"
+          {
+            echo "### API Mesh deployment: $ENV_NAME"
+            echo "| Field | Value |"
+            echo "|---|---|"
+            echo "| Commit | \`$COMMIT_SHA\` |"
+            echo "| Workflow run | [$RUN_ID (attempt $RUN_ATTEMPT)]($RUN_URL) |"
+            echo "| Mesh status | $STATUS_RESULT |"
+            echo "| Smoke query | $SMOKE_RESULT ${SMOKE_HTTP:+(HTTP $SMOKE_HTTP)} |"
+            echo "| Endpoint | ${MESH_URL:-n/a} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload release evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-evidence-${{ inputs.environment }}-${{ inputs.ref }}
+          path: ${{ runner.temp }}/evidence/release-evidence.json
+          if-no-files-found: error
+          retention-days: 90

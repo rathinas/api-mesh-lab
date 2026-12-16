@@ -11,3 +11,9 @@ meshes
 
 # Template files from @adobe/aio-cli-plugin-api-mesh
 wrangler.toml
+
+# Local environment and mesh secrets files (never commit)
+.env
+*.env
+secrets.yaml
+secrets.yml

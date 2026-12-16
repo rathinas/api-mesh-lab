@@ -1,0 +1,67 @@
+name: Promote Mesh to Production
+
+# Promotes a reviewed commit to production. Runs only for a published release or a
+# manual promotion of an existing release tag, and only after the production
+# environment's required reviewers approve. Not executed as part of the lab.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to promote, for example v1.2.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    name: Resolve the reviewed commit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+    steps:
+      - name: Check out main with tags
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Confirm the tag points at a commit on main
+        id: resolve
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::Run manual promotion from the main branch"; exit 1
+          fi
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag must look like v1.2.3"; exit 1
+          fi
+          sha=$(git rev-parse --verify "refs/tags/${TAG}^{commit}")
+          if ! git merge-base --is-ancestor "$sha" origin/main; then
+            echo "::error::$TAG ($sha) is not on main, so it has not been reviewed"; exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Promoting $TAG at $sha"
+
+  validate:
+    name: Validate
+    needs: resolve
+    uses: ./.github/workflows/validate.yaml
+    with:
+      ref: ${{ needs.resolve.outputs.sha }}
+
+  deploy:
+    name: Deploy
+    needs: [resolve, validate]
+    uses: ./.github/workflows/reusable-deploy-mesh.yaml
+    with:
+      environment: production
+      ref: ${{ needs.resolve.outputs.sha }}

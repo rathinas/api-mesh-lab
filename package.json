@@ -49,6 +49,9 @@
     "debug": "nodemon --watch .env -e js,json,yaml node_modules/.bin/aio api-mesh run --debug",
     "setupTelemetry": "echo {aio-cli-telemetry: {optOut: false}} > ~/.config/aio",
     "devcontainer:setup": "yarn setupTelemetry & aio plugins:install @adobe/aio-cli-plugin-api-mesh",
+    "validate": "node scripts/validate-mesh.mjs",
+    "test": "node --test",
+    "scan:secrets": "gitleaks git --redact --no-banner --exit-code 1 .",
     "test:perf": "k6 run k6TestScript.js -e MESH_ENDPOINT=<INSERT_MESH_ENDPOINT_HERE> --vus 1 --duration 60s"
   },
   "description": "API mesh starter template",

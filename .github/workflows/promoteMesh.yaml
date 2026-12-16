@@ -65,3 +65,12 @@ jobs:
     with:
       environment: production
       ref: ${{ needs.resolve.outputs.sha }}
+    # Values resolve from the production environment's secrets inside the called job.
+    secrets:
+      CLIENTID: ${{ secrets.CLIENTID }}
+      CLIENTSECRET: ${{ secrets.CLIENTSECRET }}
+      TECHNICALACCID: ${{ secrets.TECHNICALACCID }}
+      TECHNICALACCEMAIL: ${{ secrets.TECHNICALACCEMAIL }}
+      IMSORGID: ${{ secrets.IMSORGID }}
+      MESH_SMOKE_AUTHORIZATION: ${{ secrets.MESH_SMOKE_AUTHORIZATION }}
+      PARTNER_API_TOKEN: ${{ secrets.PARTNER_API_TOKEN }}

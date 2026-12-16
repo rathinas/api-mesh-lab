@@ -13,6 +13,23 @@ on:
         description: Reviewed commit SHA to deploy
         required: true
         type: string
+    # Callers must pass these by name. Without that, environment secrets resolve to
+    # empty strings here even though the job sets `environment`.
+    secrets:
+      CLIENTID:
+        required: true
+      CLIENTSECRET:
+        required: true
+      TECHNICALACCID:
+        required: true
+      TECHNICALACCEMAIL:
+        required: true
+      IMSORGID:
+        required: true
+      MESH_SMOKE_AUTHORIZATION:
+        required: true
+      PARTNER_API_TOKEN:
+        required: false
 
 permissions:
   contents: read

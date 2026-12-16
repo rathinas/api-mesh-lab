@@ -1,0 +1,67 @@
+{
+  "meshConfig": {
+    "sources": [
+      {
+        "name": "Commerce",
+        "handler": {
+          "graphql": {
+            "endpoint": "{{env.COMMERCE_ENDPOINT}}",
+            "operationHeaders": {
+              "Magento-Website-Code": "{context.headers['magento-website-code']}",
+              "Magento-Store-Code": "{context.headers['magento-store-code']}",
+              "Magento-Store-View-Code": "{context.headers['magento-store-view-code']}",
+              "Store": "{context.headers['store']}",
+              "Authorization": "Bearer {context.secrets.PARTNER_API_TOKEN}"
+            }
+          }
+        }
+      },
+      {
+        "name": "Countries",
+        "handler": { "graphql": { "endpoint": "https://countries.trevorblades.com/" } },
+        "transforms": [ { "prefix": { "value": "Countries_", "includeRootOperations": true } } ]
+      }
+    ],
+    "additionalTypeDefs": "extend type ShippingCartAddress { countryInfo: Countries_Country }",
+    "additionalResolvers": [
+      {
+        "targetTypeName": "ShippingCartAddress",
+        "targetFieldName": "countryInfo",
+        "requiredSelectionSet": "{ country { code } }",
+        "sourceName": "Countries",
+        "sourceTypeName": "Query",
+        "sourceFieldName": "Countries_country",
+        "sourceArgs": { "code": "{root.country.code}" }
+      }
+    ],
+    "responseConfig": { 
+      "includeHTTPDetails": true,
+      "cache": true,
+      "CORS": {
+        "origin": [
+          "http://localhost:3000",
+          "https://main--my-storefront--rathinas_adobe.aem.page",
+          "https://main--my-storefront--rathinas_adobe.aem.live"
+        ],
+        "methods": ["GET", "POST"],
+        "credentials": true,
+        "maxAge": 60480,
+        "exposedHeaders": ["Content-Range", "X-Content-Range"]
+      } 
+  },
+  "plugins": [
+    { "hooks": { "beforeAll": { "composer": "./hooks.js#checkAuthHeader", "blocking": true } } }
+  ],
+  "files": [ { "path": "./hooks.js" } ],
+  "transforms": [
+      { "filterSchema": { "filters": [
+          "Query.!customer",
+          "Mutation.!{deleteCustomer, createCustomerV2}"
+      ] } },
+      { "rename": { "mode": "bare", "renames": [
+          { "from": { "type": "Query", "field": "productSearch" },
+            "to":   { "type": "Query", "field": "search" } }
+      ] } }
+    ]
+  }
+}

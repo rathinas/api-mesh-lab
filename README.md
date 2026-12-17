@@ -56,10 +56,12 @@ Each environment needs these values from the workspace JSON downloaded from the 
 | Secret | `MESH_SMOKE_AUTHORIZATION` | `Authorization` header value sent by the smoke query (the `beforeAll` hook requires one) |
 | Variable | `ORGID` | `project` > `org` > `id` |
 | Variable | `PROJECTID` | `project` > `id` |
-| Variable | `WORKSPACEID` | `project` > `workspace` > `id` |
+| Variable | `WORKSPACEID` | Required for `stage` and `production`: `project` > `workspace` > `id`. Development is pinned to `meshdev` (`4566206088345871116`) in the reusable workflow. |
 | Variable | `COMMERCE_ENDPOINT` | Written to the temporary env file as `COMMERCE_ENDPOINT` for `{{env.COMMERCE_ENDPOINT}}` |
 
 The mesh must already exist in each workspace; the workflow only runs `aio api-mesh:update`. Each run uploads a `release-evidence-<environment>-<sha>` artifact with the commit, workflow run, mesh status and smoke result.
+
+Pushes to `main` and manual runs targeting `development` update the existing mesh in `meshdev` (`4566206088345871116`), regardless of the `WORKSPACEID` GitHub variable. Set the `development` environment's credentials, `ORGID` and `PROJECTID` for access to that workspace. Manual runs targeting `stage` and production promotions continue to use their environment's `WORKSPACEID`.
 
 # Documentation
 

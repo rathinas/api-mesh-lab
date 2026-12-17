@@ -49,6 +49,8 @@ jobs:
     env:
       AIO_CLI_VERSION: 12.0.0
       API_MESH_PLUGIN_VERSION: 5.9.0
+      # Development always targets meshdev; other environments keep their workspace mapping.
+      WORKSPACEID: ${{ inputs.environment == 'development' && '4566206088345871116' || vars.WORKSPACEID }}
       # Update this list when mesh.json starts using another context.secrets.* value.
       MESH_SECRET_NAMES_PROVIDED: PARTNER_API_TOKEN
     steps:
@@ -68,7 +70,6 @@ jobs:
           ENV_NAME: ${{ inputs.environment }}
           ORGID: ${{ vars.ORGID }}
           PROJECTID: ${{ vars.PROJECTID }}
-          WORKSPACEID: ${{ vars.WORKSPACEID }}
           COMMERCE_ENDPOINT: ${{ vars.COMMERCE_ENDPOINT }}
           HAS_CLIENTID: ${{ secrets.CLIENTID != '' }}
           HAS_CLIENTSECRET: ${{ secrets.CLIENTSECRET != '' }}
@@ -132,7 +133,6 @@ jobs:
         env:
           ORGID: ${{ vars.ORGID }}
           PROJECTID: ${{ vars.PROJECTID }}
-          WORKSPACEID: ${{ vars.WORKSPACEID }}
         run: |
           aio config set cli.env prod
           aio console:org:select "$ORGID"
@@ -237,7 +237,6 @@ jobs:
         env:
           ENV_NAME: ${{ inputs.environment }}
           COMMIT_SHA: ${{ inputs.ref }}
-          WORKSPACEID: ${{ vars.WORKSPACEID }}
           MESH_ID: ${{ steps.endpoint.outputs.mesh_id }}
           MESH_URL: ${{ steps.endpoint.outputs.url }}
           STATUS_RESULT: ${{ steps.status.outputs.result || 'not-run' }}

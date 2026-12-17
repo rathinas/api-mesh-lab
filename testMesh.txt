@@ -1,0 +1,159 @@
+Building Mesh with config: /Users/rathinas/project-code/my-commerce-mesh/testMesh
+💡 [1m🕸️  Mesh[0m [36mCleaning existing artifacts[0m
+💡 [1m🕸️  Mesh[0m [36mReading the configuration[0m
+⚠️ [1m🕸️  Mesh - config[0m [48:5:166mConfiguration file is not valid![0m
+⚠️ [1m🕸️  Mesh - config[0m [48:5:166mThis is just a warning! It doesn't have any effects on runtime.[0m
+⚠️ [1m🕸️  Mesh - config[0m [48:5:166mError: must NOT have additional properties[0m
+💡 [1m🕸️  Mesh[0m [36mGenerating the unified schema[0m
+💥 [1m🕸️  Mesh - Commerce[0m [31mFailed to generate the schema Error: Failed to fetch introspection from COMMERCE_ENDPOINT=https://na1.api.commerce.adobe.com/5fSzDosKCEeNdCgJykJL1y/graphql: TypeError: Invalid URL
+    at new URL (node:internal/url:907:25)
+    at new ClientRequest (node:_http_client:338:30)
+    at request (node:http:111:10)
+    at /Users/rathinas/.local/share/@adobe/aio-cli/node_modules/@whatwg-node/node-fetch/cjs/fetch.js:83:33
+    at new Promise (<anonymous>)
+    at fetchPonyfill (/Users/rathinas/.local/share/@adobe/aio-cli/node_modules/@whatwg-node/node-fetch/cjs/fetch.js:37:12)
+    at fetchPonyfill (/Users/rathinas/.local/share/@adobe/aio-cli/node_modules/@whatwg-node/node-fetch/cjs/fetch.js:34:16)
+    at wrappedFetchFn (/Users/rathinas/.local/share/@adobe/aio-cli/node_modules/@graphql-mesh/runtime/cjs/get-mesh.js:60:30)
+    at async Object.getWithSet (/Users/rathinas/.local/share/@adobe/aio-cli/node_modules/@graphql-mesh/store/cjs/index.js:169:38)
+    at async Promise.allSettled (index 0) {
+  path: undefined,
+  locations: undefined,
+  extensions: {
+    requestBody: {
+      query: 'query IntrospectionQuery {\n' +
+        '  __schema {\n' +
+        '    queryType {\n' +
+        '      name\n' +
+        '      kind\n' +
+        '    }\n' +
+        '    mutationType {\n' +
+        '      name\n' +
+        '      kind\n' +
+        '    }\n' +
+        '    subscriptionType {\n' +
+        '      name\n' +
+        '      kind\n' +
+        '    }\n' +
+        '    types {\n' +
+        '      ...FullType\n' +
+        '    }\n' +
+        '    directives {\n' +
+        '      name\n' +
+        '      description\n' +
+        '      locations\n' +
+        '      args {\n' +
+        '        ...InputValue\n' +
+        '      }\n' +
+        '    }\n' +
+        '  }\n' +
+        '}\n' +
+        '\n' +
+        'fragment FullType on __Type {\n' +
+        '  kind\n' +
+        '  name\n' +
+        '  description\n' +
+        '  fields(includeDeprecated: true) {\n' +
+        '    name\n' +
+        '    description\n' +
+        '    args {\n' +
+        '      ...InputValue\n' +
+        '    }\n' +
+        '    type {\n' +
+        '      ...TypeRef\n' +
+        '    }\n' +
+        '    isDeprecated\n' +
+        '    deprecationReason\n' +
+        '  }\n' +
+        '  inputFields {\n' +
+        '    ...InputValue\n' +
+        '  }\n' +
+        '  interfaces {\n' +
+        '    ...TypeRef\n' +
+        '  }\n' +
+        '  enumValues(includeDeprecated: true) {\n' +
+        '    name\n' +
+        '    description\n' +
+        '    isDeprecated\n' +
+        '    deprecationReason\n' +
+        '  }\n' +
+        '  possibleTypes {\n' +
+        '    ...TypeRef\n' +
+        '  }\n' +
+        '}\n' +
+        '\n' +
+        'fragment InputValue on __InputValue {\n' +
+        '  name\n' +
+        '  description\n' +
+        '  type {\n' +
+        '    ...TypeRef\n' +
+        '  }\n' +
+        '  defaultValue\n' +
+        '}\n' +
+        '\n' +
+        'fragment TypeRef on __Type {\n' +
+        '  kind\n' +
+        '  name\n' +
+        '  ofType {\n' +
+        '    kind\n' +
+        '    name\n' +
+        '    ofType {\n' +
+        '      kind\n' +
+        '      name\n' +
+        '      ofType {\n' +
+        '        kind\n' +
+        '        name\n' +
+        '        ofType {\n' +
+        '          kind\n' +
+        '          name\n' +
+        '          ofType {\n' +
+        '            kind\n' +
+        '            name\n' +
+        '            ofType {\n' +
+        '              kind\n' +
+        '              name\n' +
+        '              ofType {\n' +
+        '                kind\n' +
+        '                name\n' +
+        '                ofType {\n' +
+        '                  kind\n' +
+        '                  name\n' +
+        '                  ofType {\n' +
+        '                    kind\n' +
+        '                    name\n' +
+        '                  }\n' +
+        '                }\n' +
+        '              }\n' +
+        '            }\n' +
+        '          }\n' +
+        '        }\n' +
+        '      }\n' +
+        '    }\n' +
+        '  }\n' +
+        '}',
+      operationName: undefined
+    },
+    responseDetails: {}
+  }
+}
+    at GraphQLHandler.getMeshSource (/Users/rathinas/.local/share/@adobe/aio-cli/node_modules/@graphql-mesh/graphql/cjs/index.js:339:23)
+    at async /Users/rathinas/.local/share/@adobe/aio-cli/node_modules/@graphql-mesh/runtime/cjs/get-mesh.js:133:28
+    at async Promise.allSettled (index 0)
+    at async getMesh (/Users/rathinas/.local/share/@adobe/aio-cli/node_modules/@graphql-mesh/runtime/cjs/get-mesh.js:128:5)
+    at async Object.handler (/Users/rathinas/.local/share/@adobe/aio-cli/node_modules/@graphql-mesh/cli/cjs/index.js:311:53)[0m
+💥 [1m🕸️  Mesh[0m [31mError: Schemas couldn't be generated successfully. Check for the logs by running Mesh with DEBUG=1 environmental variable to get more verbose output.
+    at getMesh (/Users/rathinas/.local/share/@adobe/aio-cli/node_modules/@graphql-mesh/runtime/cjs/get-mesh.js:167:15)
+    at async Object.handler (/Users/rathinas/.local/share/@adobe/aio-cli/node_modules/@graphql-mesh/cli/cjs/index.js:311:53)[0m
+Building Mesh with config: /Users/rathinas/project-code/my-commerce-mesh/testMesh
+💡 [1m🕸️  Mesh[0m [36mCleaning existing artifacts[0m
+💡 [1m🕸️  Mesh[0m [36mReading the configuration[0m
+⚠️ [1m🕸️  Mesh - config[0m [48:5:166mConfiguration file is not valid![0m
+⚠️ [1m🕸️  Mesh - config[0m [48:5:166mThis is just a warning! It doesn't have any effects on runtime.[0m
+⚠️ [1m🕸️  Mesh - config[0m [48:5:166mError: must NOT have additional properties[0m
+💡 [1m🕸️  Mesh[0m [36mGenerating the unified schema[0m
+💡 [1m🕸️  Mesh[0m [36mGenerating artifacts[0m
+💡 [1m🕸️  Mesh[0m [36mGenerating index file in TypeScript[0m
+💡 [1m🕸️  Mesh[0m [36mWriting index.ts for ESM to the disk.[0m
+💡 [1m🕸️  Mesh[0m [36mWriting index.ts for CJS to the disk.[0m
+💡 [1m🕸️  Mesh[0m [36mCleanup[0m
+💡 [1m🕸️  Mesh[0m [36mDone! => /Users/rathinas/project-code/my-commerce-mesh/testMesh/.mesh[0m
+Mesh built successfully
